@@ -27,4 +27,9 @@ class CalculatorServiceTest {
     void dividesNumbers() {
         assertEquals(2.5, calculatorService.divide(5.0, 2.0));
     }
+
+    @Test
+    void rejectsDivisionByZero() {
+        assertThrows(IllegalArgumentException.class, () -> calculatorService.divide(5.0, 0.0));
+    }
 }
