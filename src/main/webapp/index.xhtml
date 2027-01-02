@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml"
+      xmlns:h="jakarta.faces.html"
+      xmlns:f="jakarta.faces.core">
+<h:head>
+    <title>Calculator</title>
+</h:head>
+<h:body>
+    <h1>Calculator</h1>
+    <h:form>
+        <h:panelGrid columns="2">
+            <h:outputLabel for="a" value="First number:"/>
+            <h:inputText id="a" value="#{calculatorBean.a}">
+                <f:convertDouble/>
+            </h:inputText>
+
+            <h:outputLabel for="b" value="Second number:"/>
+            <h:inputText id="b" value="#{calculatorBean.b}">
+                <f:convertDouble/>
+            </h:inputText>
+        </h:panelGrid>
+
+        <h:commandButton value="Add" action="#{calculatorBean.add}"/>
+        <h:commandButton value="Subtract" action="#{calculatorBean.subtract}"/>
+        <h:commandButton value="Multiply" action="#{calculatorBean.multiply}"/>
+        <h:commandButton value="Divide" action="#{calculatorBean.divide}"/>
+
+        <h:panelGroup rendered="#{calculatorBean.errorMessage ne null}">
+            <p><h:outputText value="#{calculatorBean.errorMessage}" style="color: red;"/></p>
+        </h:panelGroup>
+        <h:panelGroup rendered="#{calculatorBean.result ne null}">
+            <p>Result: <h:outputText value="#{calculatorBean.result}"/></p>
+        </h:panelGroup>
+        <h:messages/>
+    </h:form>
+</h:body>
+</html>
