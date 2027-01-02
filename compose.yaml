@@ -1,0 +1,44 @@
+# WildFly application server with a named deployment volume.
+services:
+  wildfly:
+    image: quay.io/wildfly/wildfly:42.0.1.Final-jdk21
+    ports:
+      - "8080:8080"
+    restart: unless-stopped
+    volumes:
+      - deployments:/opt/jboss/wildfly/standalone/deployments
+
+  # Self-hosted GitHub Actions runner for preproduction deployments.
+  runner:
+    build:
+      context: ./runner
+    user: "runner"
+    group_add:
+      - "0"
+    environment:
+      REPO_URL: https://github.com/Martizulu/xcs-proyecto
+      RUNNER_TOKEN: ${RUNNER_TOKEN}
+    volumes:
+      - deployments:/deployments
+    restart: unless-stopped
+
+  # MySQL database for the calculator application.
+  mysql:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: calculator
+      MYSQL_USER: ${MYSQL_USER}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -u root -p$${MYSQL_ROOT_PASSWORD} --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  deployments:
+  mysql-data:
