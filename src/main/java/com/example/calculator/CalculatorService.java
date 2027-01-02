@@ -18,7 +18,7 @@ public class CalculatorService {
 
     public double divide(double a, double b) {
         if (b == 0) {
-            throw new IllegalArgumentException("Cannot divide by zero");
+            throw new IllegalArgumentException("Cannot divide by zero, pesao");
         }
         return a / b;
     }
