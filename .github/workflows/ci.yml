@@ -1,0 +1,125 @@
+name: CI
+
+# Run validation for pull requests and the configured push events.
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+      - "release/**"
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v5
+
+      - name: Set up Temurin Java 21
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+
+      - name: Build and verify
+        run: mvn -B clean verify
+
+      - name: Upload WAR artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: calculadora-war
+          path: target/calculadora.war
+          if-no-files-found: error
+
+  publish:
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/release/'))
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v5
+
+      - name: Set up Temurin Java 21
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+          server-id: github
+          server-username: GITHUB_ACTOR
+          server-password: GITHUB_TOKEN
+
+      - name: Publish Maven artifact
+        env:
+          GITHUB_ACTOR: ${{ github.actor }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: mvn -B deploy
+
+  deploy:
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/release/'))
+    needs: build
+    runs-on: [self-hosted, preprod]
+    permissions:
+      contents: read
+    steps:
+      - name: Download WAR artifact
+        uses: actions/download-artifact@v5
+        with:
+          name: calculadora-war
+          path: target
+
+      - name: Deploy WAR atomically
+        run: |
+          cp target/calculadora.war /deployments/calculadora.war.tmp
+          rm -f /deployments/calculadora.war
+          mv /deployments/calculadora.war.tmp /deployments/calculadora.war
+
+      - name: Check calculator endpoints
+        run: |
+          for attempt in 1 2 3 4 5; do
+            status=$(curl --silent --output /dev/null --write-out "%{http_code}" http://wildfly:8080/calculadora/)
+            if [[ "$status" == "200" ]]; then
+              break
+            fi
+            sleep 10
+          done
+          test "$status" == "200"
+
+          for attempt in 1 2 3 4 5; do
+            status=$(curl --silent --output /dev/null --write-out "%{http_code}" "http://wildfly:8080/calculadora/api/calc/add?a=2&b=3")
+            if [[ "$status" == "200" ]]; then
+              break
+            fi
+            sleep 10
+          done
+          test "$status" == "200"
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v5
+
+      - name: Download WAR artifact
+        uses: actions/download-artifact@v5
+        with:
+          name: calculadora-war
+          path: target
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release create "$GITHUB_REF_NAME" target/calculadora.war --generate-notes
